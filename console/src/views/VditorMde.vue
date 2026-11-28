@@ -1528,12 +1528,12 @@ const update = (val: string | null) => {
   }
 }
 
-/* 非全屏时正文与两侧留白同色，不再显示默认白色纸块 */
-#plugin-vditor-mde:not(.is-fullscreen) .vditor-wysiwyg pre.vditor-reset,
-#plugin-vditor-mde:not(.is-fullscreen) .vditor-ir pre.vditor-reset,
-#plugin-vditor-mde:not(.is-fullscreen) .vditor-ir .vditor-sv,
-#plugin-vditor-mde:not(.is-fullscreen) .vditor-wysiwyg pre.vditor-reset:focus {
-  background-color: transparent !important;
+/* 非全屏时让外层留白与内层正文一样是白色，整块编辑区融为一体 */
+#plugin-vditor-mde:not(.is-fullscreen) .vditor,
+#plugin-vditor-mde:not(.is-fullscreen) .vditor-content,
+#plugin-vditor-mde:not(.is-fullscreen) .vditor-wysiwyg,
+#plugin-vditor-mde:not(.is-fullscreen) .vditor-ir {
+  background-color: var(--panel-background-color, #fff);
 }
 
 /* 宽屏与前台正文排版一致：≥1250px 使用 18px 正文字号 */

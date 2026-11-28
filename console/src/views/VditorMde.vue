@@ -1527,4 +1527,20 @@ const update = (val: string | null) => {
     width: calc(100% - 20px) !important;
   }
 }
+
+/* 非全屏时正文与两侧留白同色，不再显示默认白色纸块 */
+#plugin-vditor-mde:not(.is-fullscreen) .vditor-wysiwyg pre.vditor-reset,
+#plugin-vditor-mde:not(.is-fullscreen) .vditor-ir pre.vditor-reset,
+#plugin-vditor-mde:not(.is-fullscreen) .vditor-ir .vditor-sv,
+#plugin-vditor-mde:not(.is-fullscreen) .vditor-wysiwyg pre.vditor-reset:focus {
+  background-color: transparent !important;
+}
+
+/* 宽屏与前台正文排版一致：≥1250px 使用 18px 正文字号 */
+@media (min-width: 1250px) {
+  #plugin-vditor-mde .vditor-reset,
+  #plugin-vditor-mde .vditor-ir .vditor-sv {
+    font-size: 18px !important;
+  }
+}
 </style>

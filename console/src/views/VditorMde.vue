@@ -48,6 +48,8 @@ import { VLoading } from "@halo-dev/components";
 import type { AttachmentLike } from "@halo-dev/console-shared";
 import juice from "juice";
 
+const POST_API = "/apis/content.halo.run/v1alpha1/posts";
+
 // 工具栏图标（用户提供的 SVG，统一使用 currentColor，跟随主题前景色）
 const TOOLBAR_ICONS = {
   image: `<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 56 56">
@@ -84,6 +86,10 @@ const TOOLBAR_ICONS = {
   toc: `<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24">
 <path d="M0 0h24v24H0z" fill="none" />
 <path fill="currentColor" d="M3 9h14V7H3zm0 4h14v-2H3zm0 4h14v-2H3zm16 0h2v-2h-2zm0-10v2h2V7zm0 6h2v-2h-2z" />
+</svg>`,
+  remove: `<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24">
+<path d="M0 0h24v24H0z" fill="none" />
+<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 6v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6M4 6h16M8 6V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1m-6 4v7m4-7v7" />
 </svg>`,
 };
 
@@ -430,6 +436,38 @@ const toggleFullscreen = () => {
   setFullscreen(!isFullscreen.value);
 };
 
+/** 删除当前文章：先确认，成功后回到文章列表。 */
+const deletePost = async () => {
+  const name = ensurePostName();
+  if (!name) {
+    vditor.value?.tip("新文章尚未保存，无法删除。", 2500);
+    return;
+  }
+  if (!window.confirm("确定删除这篇文章吗？此操作不可撤销。")) return;
+  try {
+    const response = await fetch(`${POST_API}/${encodeURIComponent(name)}`, {
+      method: "DELETE",
+      credentials: "same-origin",
+    });
+    if (!response.ok) {
+      let detail = "";
+      try {
+        const body = (await response.json()) as Record<string, unknown>;
+        detail = String(body?.detail || body?.title || "");
+      } catch {
+        // 忽略非 JSON 响应
+      }
+      throw new Error(detail || `请求失败（${response.status}）`);
+    }
+    window.location.href = "/console/posts";
+  } catch (error) {
+    vditor.value?.tip(
+      error instanceof Error ? `删除失败：${error.message}` : "删除失败，请重试。",
+      3000,
+    );
+  }
+};
+
 /** 点击正文两侧的留白切换全屏：普通态进入全屏，全屏态退出全屏。 */
 const handleEditorBackdropClick = (event: MouseEvent) => {
   if (event.button !== 0) return;
@@ -566,7 +604,8 @@ const commitTagWrite = async (
     associatedTags.value = nextAssociated;
     locOrder.value = nextLocOrder;
     analyzeTags();
-    void debounceOnUpdate();
+    // 必须等正文链接替换完成（emit raw/content）后再返回，待审标签点一下即可生效。
+    await debounceOnUpdate();
     return true;
   } catch (error) {
     vditor.value?.tip(
@@ -655,7 +694,7 @@ const ensureTagData = async (force = false) => {
   void debounceOnUpdate();
 };
 
-const associateTag = (name: string) => {
+const associateTag = async (name: string) => {
   if (tagPending.value) return;
   if (!allTags.value.some((tag) => tag.name === name) || associatedTags.value.has(name)) return;
   const next = new Set(associatedTags.value);
@@ -664,7 +703,8 @@ const associateTag = (name: string) => {
   const nextLocOrder =
     tag?.location && !locOrder.value.includes(name) ? [...locOrder.value, name] : [...locOrder.value];
   // 状态在写成功后由 commitTagWrite 落地；失败则回滚，期间面板冻结
-  void commitTagWrite(next, nextLocOrder, "标签关联失败");
+  const ok = await commitTagWrite(next, nextLocOrder, "标签关联失败");
+  if (ok) vditor.value?.tip("已关联并更新正文链接", 1500);
 };
 
 const unassociateTag = (name: string) => {
@@ -707,7 +747,7 @@ const addTagByText = async (payload: { text: string; location: boolean }) => {
     locOrder.value = nextLocOrder;
     candidateTags.value = new Set(Array.from(candidateTags.value).filter((item) => item !== tag.name));
     analyzeTags();
-    void debounceOnUpdate();
+    await debounceOnUpdate();
   } catch (error) {
     vditor.value?.tip(
       error instanceof Error ? `添加标签失败：${error.message}` : "添加标签失败。",
@@ -1086,18 +1126,23 @@ const update = (val: string | null) => {
     <div class="hs-editor-toolbar" aria-label="编辑器工具栏">
       <button type="button" title="插入图片" @click="openAttachmentPicker('image')">
         <span class="hs-toolbar-icon" aria-hidden="true" v-html="TOOLBAR_ICONS.image"></span>
+        <span class="hs-toolbar-label" aria-hidden="true">图片</span>
       </button>
       <button type="button" title="插入音乐播放器" @click="openSongPicker('inline')">
         <span class="hs-toolbar-icon" aria-hidden="true" v-html="TOOLBAR_ICONS.music"></span>
+        <span class="hs-toolbar-label" aria-hidden="true">音乐</span>
       </button>
       <button type="button" title="将选中内容标记为加密（保存时自动加密）" @click="markSelectionSecret">
         <span class="hs-toolbar-icon" aria-hidden="true" v-html="TOOLBAR_ICONS.secret"></span>
+        <span class="hs-toolbar-label" aria-hidden="true">加密</span>
       </button>
       <button type="button" title="管理九宫格图片与瞬间音乐" @click="openMediaPreview">
         <span class="hs-toolbar-icon" aria-hidden="true" v-html="TOOLBAR_ICONS.moment"></span>
+        <span class="hs-toolbar-label" aria-hidden="true">瞬间</span>
       </button>
       <button type="button" title="切换源码模式（Ctrl+/）" @click="toggleSourceMode">
         <span class="hs-toolbar-icon" aria-hidden="true" v-html="TOOLBAR_ICONS.source"></span>
+        <span class="hs-toolbar-label" aria-hidden="true">源码</span>
       </button>
       <button
         v-show="!isNarrowScreen"
@@ -1107,9 +1152,21 @@ const update = (val: string | null) => {
         @click="toggleToc()"
       >
         <span class="hs-toolbar-icon" aria-hidden="true" v-html="TOOLBAR_ICONS.toc"></span>
+        <span class="hs-toolbar-label" aria-hidden="true">目录</span>
       </button>
       <button type="button" :title="isFullscreen ? '退出全屏（Esc）' : '全屏编辑'" @click="toggleFullscreen">
         <span class="hs-toolbar-icon" aria-hidden="true" v-html="TOOLBAR_ICONS.fullscreen"></span>
+        <span class="hs-toolbar-label" aria-hidden="true">全屏</span>
+      </button>
+      <button
+        type="button"
+        class="is-danger"
+        title="删除文章"
+        :disabled="!postName || tagPending"
+        @click="deletePost"
+      >
+        <span class="hs-toolbar-icon" aria-hidden="true" v-html="TOOLBAR_ICONS.remove"></span>
+        <span class="hs-toolbar-label" aria-hidden="true">删除</span>
       </button>
     </div>
 
@@ -1243,6 +1300,19 @@ const update = (val: string | null) => {
   display: none !important;
 }
 
+/* 删除按钮：危险操作用红色，禁用时不强调 */
+#plugin-vditor-mde .hs-editor-toolbar button.is-danger {
+  color: #dc2626;
+}
+
+#plugin-vditor-mde .hs-editor-toolbar button.is-danger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.1);
+}
+
+#plugin-vditor-mde .hs-editor-toolbar button.is-danger:disabled {
+  color: var(--hs-vditor-muted, rgba(88, 96, 105, 0.36));
+}
+
 /* 目录激活时按钮高亮 */
 .hs-editor-toolbar button.is-active {
   background: var(--hs-vditor-selection, var(--halo-fill, rgba(0, 0, 0, 0.08)));
@@ -1273,19 +1343,40 @@ const update = (val: string | null) => {
 
 .hs-editor-toolbar button {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2px;
   box-sizing: border-box;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 46px;
   padding: 0;
   border: 1px solid var(--hs-vditor-border, var(--halo-divider, #d1d5db));
-  border-radius: 50%;
+  border-radius: 8px;
   background: var(--hs-vditor-toolbar-bg, var(--halo-surface, #fff));
   color: var(--hs-vditor-fg, inherit);
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
+}
+
+.hs-editor-toolbar .hs-toolbar-label {
+  font-size: 10px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* 全屏模式只保留图标，工具栏回到紧凑的一行 */
+#plugin-vditor-mde.is-fullscreen .hs-editor-toolbar button {
+  flex-direction: row;
+  gap: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+
+#plugin-vditor-mde.is-fullscreen .hs-toolbar-label {
+  display: none;
 }
 
 .hs-editor-toolbar .hs-toolbar-icon {
@@ -1419,9 +1510,20 @@ const update = (val: string | null) => {
   padding-right: 0 !important;
 }
 
+/* 源码模式与正常编辑模式同宽同留白，滚动仍由 textarea 自身承担 */
+#plugin-vditor-mde .vditor-ir .vditor-sv {
+  box-sizing: border-box;
+  width: calc(100% - 48px) !important;
+  max-width: 680px !important;
+  margin: 0 auto !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
 @media (max-width: 767.98px) {
   #plugin-vditor-mde .vditor-wysiwyg pre.vditor-reset,
-  #plugin-vditor-mde .vditor-ir pre.vditor-reset {
+  #plugin-vditor-mde .vditor-ir pre.vditor-reset,
+  #plugin-vditor-mde .vditor-ir .vditor-sv {
     width: calc(100% - 20px) !important;
   }
 }

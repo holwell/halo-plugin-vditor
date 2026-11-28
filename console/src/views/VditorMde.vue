@@ -441,6 +441,9 @@ const handleEditorBackdropClick = (event: MouseEvent) => {
   )
     return;
   if ((window.getSelection()?.toString() || "").length > 0) return;
+  // 右侧滚动条区域留给滚动，不触发全屏切换。
+  const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  if (bounds.right - event.clientX < 14) return;
   const target = event.target as HTMLElement | null;
   if (!target) return;
   // 这些区域自身有交互，点它们不算点击空白；其余（含正文两侧的留白）视为退出热区。
@@ -1387,5 +1390,39 @@ const update = (val: string | null) => {
 /* 去掉 Vditor 跟随光标的浮动工具条（删除/上移/下移等），保持编辑区干净 */
 #plugin-vditor-mde .vditor-panel.vditor-panel--none {
   display: none !important;
+}
+
+/*
+ * Vditor 默认在 pre.vditor-reset 上写内联 padding 做 680px 居中，
+ * 左右“留白”其实都在内容区内部，滚动条也贴着内容区，无法做点击热区。
+ * 这里改为：外层 .vditor-wysiwyg 负责滚动（滚动条贴最右），
+ * 内层 .vditor-reset 定宽居中，两侧留出固定间隙供点击切换全屏。
+ */
+#plugin-vditor-mde .vditor-wysiwyg,
+#plugin-vditor-mde .vditor-ir {
+  box-sizing: border-box;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+}
+
+#plugin-vditor-mde .vditor-wysiwyg pre.vditor-reset,
+#plugin-vditor-mde .vditor-ir pre.vditor-reset {
+  box-sizing: border-box;
+  width: calc(100% - 48px) !important;
+  max-width: 680px !important;
+  height: auto !important;
+  min-height: 100%;
+  margin: 0 auto !important;
+  /* 覆盖 Vditor resize 写入的内联水平 padding */
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+@media (max-width: 767.98px) {
+  #plugin-vditor-mde .vditor-wysiwyg pre.vditor-reset,
+  #plugin-vditor-mde .vditor-ir pre.vditor-reset {
+    width: calc(100% - 20px) !important;
+  }
 }
 </style>

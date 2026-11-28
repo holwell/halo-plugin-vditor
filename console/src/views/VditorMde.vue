@@ -480,6 +480,26 @@ const scheduleTagAnalyze = () => {
 };
 
 /**
+ * 新建文章刚打开时路由还没有 name，保存后 Halo 才会把 name 补进路由。
+ * 因此每次标签读写前都重新读取一次，不依赖初始化时的一次性快照。
+ */
+const ensurePostName = (): string => {
+  const name = getPostNameFromRoute();
+  if (name && name !== postName.value) {
+    postName.value = name;
+    // 之前按“无 name”加载过，强制重拉服务端关联状态，避免沿用空集合。
+    tagsLoaded.value = false;
+  }
+  return postName.value;
+};
+
+const ensureTagStateForWrite = async (): Promise<string> => {
+  const name = ensurePostName();
+  if (name && !tagsLoaded.value) await ensureTagData(true);
+  return name;
+};
+
+/**
  * 标签写操作的统一入口：请求期间冻结面板，成功后才落地本地状态，失败则回滚到服务端真实状态。
  * nextAssociated / nextLocOrder 为目标状态，写请求成功前绝不改动 UI。
  */
@@ -489,6 +509,7 @@ const commitTagWrite = async (
   failLabel: string,
 ): Promise<boolean> => {
   if (tagPending.value) return false;
+  await ensureTagStateForWrite();
   if (!postName.value) {
     vditor.value?.tip("新建文章发布后再操作标签。", 2500);
     return false;
@@ -557,6 +578,7 @@ const reloadTagStateFromServer = async () => {
 };
 
 const ensureTagData = async (force = false) => {
+  ensurePostName();
   // 每次重新打开面板都刷新一次，避免上次读取失败后一直沿用空列表。
   if (tagsLoaded.value && !force) return;
   allTags.value = await loadAllTags();
@@ -617,6 +639,7 @@ const unassociateTag = (name: string) => {
 
 const addTagByText = async (payload: { text: string; location: boolean }) => {
   if (tagPending.value || !payload.text.trim()) return;
+  await ensureTagStateForWrite();
   if (!postName.value) {
     vditor.value?.tip("新建文章发布后再添加标签。", 2500);
     return;
@@ -663,6 +686,7 @@ const addTagByText = async (payload: { text: string; location: boolean }) => {
 
 /** 分类变更后，重新判定 scope 并重生成 raw 里的标签链接。 */
 const refreshTagScopeLinks = async () => {
+  await ensureTagStateForWrite();
   if (!postName.value) {
     vditor.value?.tip("新建文章发布后再刷新标签链接。", 2000);
     return;

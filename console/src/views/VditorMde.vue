@@ -430,9 +430,9 @@ const toggleFullscreen = () => {
   setFullscreen(!isFullscreen.value);
 };
 
-/** 全屏时点击文字编辑区以外的空白处，直接退出全屏。 */
-const handleFullscreenBackdropClick = (event: MouseEvent) => {
-  if (!isFullscreen.value || event.button !== 0) return;
+/** 点击正文两侧的留白切换全屏：普通态进入全屏，全屏态退出全屏。 */
+const handleEditorBackdropClick = (event: MouseEvent) => {
+  if (event.button !== 0) return;
   if (
     mediaPreviewShow.value ||
     songPickerShow.value ||
@@ -446,11 +446,11 @@ const handleFullscreenBackdropClick = (event: MouseEvent) => {
   // 这些区域自身有交互，点它们不算点击空白；其余（含正文两侧的留白）视为退出热区。
   if (
     target.closest(
-      '.vditor-reset, .vditor-sv, .vditor-preview, .hs-editor-toolbar, .vditor-outline, .vditor-toolbar, .vditor-panel, .vditor-hint, #vditor-debug-panel, [role="dialog"], [class*="modal"]',
+      '.vditor-reset, .vditor-sv, .vditor-preview, .hs-editor-toolbar, .hs-vditor-loading, .vditor-outline, .vditor-toolbar, .vditor-panel, .vditor-hint, #vditor-debug-panel, [role="dialog"], [class*="modal"]',
     )
   )
     return;
-  setFullscreen(false);
+  toggleFullscreen();
 };
 
 // 支持 ?mode=fullscreen 自动进入全屏（兼容 full-screen / fullscreen=1，以及 hash 路由参数）
@@ -1074,7 +1074,7 @@ const update = (val: string | null) => {
   <div
     id="plugin-vditor-mde"
     :class="{ h1AsTitle: editorConfig?.basic.firstH1AsTitle, 'is-fullscreen': isFullscreen }"
-    @click="handleFullscreenBackdropClick"
+    @click="handleEditorBackdropClick"
   >
     <VLoading v-if="!vditorLoaded" class="hs-vditor-loading" />
     <DebugPanel v-if="debugMode" :config="editorConfig" :vditor="vditor" :cursor="lastSelectionRange" />
@@ -1382,5 +1382,10 @@ const update = (val: string | null) => {
 #plugin-vditor-mde code[class*="language-"],
 #plugin-vditor-mde pre[class*="language-"] {
   color: #000000;
+}
+
+/* 去掉 Vditor 跟随光标的浮动工具条（删除/上移/下移等），保持编辑区干净 */
+#plugin-vditor-mde .vditor-panel.vditor-panel--none {
+  display: none !important;
 }
 </style>

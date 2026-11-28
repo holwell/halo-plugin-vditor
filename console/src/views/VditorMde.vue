@@ -116,6 +116,15 @@ const mediaPreviewShow = ref(false);
 const reopenMediaPreview = ref(false);
 const isFullscreen = ref(false);
 const tocVisible = ref(false);
+const NARROW_SCREEN_QUERY = "(max-width: 767.98px)";
+const isNarrowScreen = ref(
+  typeof window !== "undefined" && (window.matchMedia?.(NARROW_SCREEN_QUERY).matches ?? false),
+);
+const narrowScreenMedia =
+  typeof window !== "undefined" ? window.matchMedia?.(NARROW_SCREEN_QUERY) : undefined;
+const handleNarrowScreenChange = (event: MediaQueryListEvent) => {
+  isNarrowScreen.value = event.matches;
+};
 const editorConfig = ref<EditorConfig>();
 // 特殊插入框， 当前支持none/tips/git
 // 自定义插入
@@ -391,6 +400,10 @@ ${css}
 };
 
 // 目录（TOC）：默认不展开，切换 Vditor 原生 outline
+watch(isNarrowScreen, (narrow) => {
+  if (narrow && tocVisible.value) toggleToc(false);
+});
+
 const toggleToc = (force?: boolean) => {
   const internal = vditor.value?.vditor;
   if (!internal) return;
@@ -415,6 +428,29 @@ const setFullscreen = (value: boolean) => {
 
 const toggleFullscreen = () => {
   setFullscreen(!isFullscreen.value);
+};
+
+/** 全屏时点击文字编辑区以外的空白处，直接退出全屏。 */
+const handleFullscreenBackdropClick = (event: MouseEvent) => {
+  if (!isFullscreen.value || event.button !== 0) return;
+  if (
+    mediaPreviewShow.value ||
+    songPickerShow.value ||
+    attachmentSelectorModalShow.value ||
+    customInsertOpen.value
+  )
+    return;
+  if ((window.getSelection()?.toString() || "").length > 0) return;
+  const target = event.target as HTMLElement | null;
+  if (!target) return;
+  // 这些区域自身有交互，点它们不算点击空白；其余（含正文两侧的留白）视为退出热区。
+  if (
+    target.closest(
+      '.vditor-reset, .vditor-sv, .vditor-preview, .hs-editor-toolbar, .vditor-outline, .vditor-toolbar, .vditor-panel, .vditor-hint, #vditor-debug-panel, [role="dialog"], [class*="modal"]',
+    )
+  )
+    return;
+  setFullscreen(false);
 };
 
 // 支持 ?mode=fullscreen 自动进入全屏（兼容 full-screen / fullscreen=1，以及 hash 路由参数）
@@ -823,12 +859,17 @@ const handleSourceShortcut = (event: KeyboardEvent) => {
   if (event.key === "Escape" && isFullscreen.value) {
     // 有自己的弹窗打开时优先让弹窗处理 Esc
     if (mediaPreviewShow.value || songPickerShow.value || attachmentSelectorModalShow.value) return;
+    // 全屏时这一次 Esc 只用于退出全屏，不能继续冒泡触发 Halo 的退出页面逻辑。
+    event.preventDefault();
+    event.stopImmediatePropagation();
     setFullscreen(false);
+    return;
   }
 };
 
 onUnmounted(async () => {
-  window.removeEventListener("keydown", handleSourceShortcut);
+  document.removeEventListener("keydown", handleSourceShortcut, true);
+  narrowScreenMedia?.removeEventListener?.("change", handleNarrowScreenChange);
   removeFullscreenToken();
   document.querySelectorAll("script[id^='vditor']").forEach((el) => el.remove());
   document.querySelectorAll("link[id^='vditor']").forEach((el) => el.remove());
@@ -840,7 +881,8 @@ onUnmounted(async () => {
 });
 
 onMounted(async () => {
-  window.addEventListener("keydown", handleSourceShortcut);
+  document.addEventListener("keydown", handleSourceShortcut, true);
+  narrowScreenMedia?.addEventListener?.("change", handleNarrowScreenChange);
   // URL 带 mode=fullscreen 时自动进入全屏（配置异步加载后由下方逻辑补上 Token）
   if (detectAutoFullscreen()) setFullscreen(true);
   // 实验性功能: 获取当前语言
@@ -1032,6 +1074,7 @@ const update = (val: string | null) => {
   <div
     id="plugin-vditor-mde"
     :class="{ h1AsTitle: editorConfig?.basic.firstH1AsTitle, 'is-fullscreen': isFullscreen }"
+    @click="handleFullscreenBackdropClick"
   >
     <VLoading v-if="!vditorLoaded" class="hs-vditor-loading" />
     <DebugPanel v-if="debugMode" :config="editorConfig" :vditor="vditor" :cursor="lastSelectionRange" />
@@ -1054,6 +1097,7 @@ const update = (val: string | null) => {
         <span class="hs-toolbar-icon" aria-hidden="true" v-html="TOOLBAR_ICONS.source"></span>
       </button>
       <button
+        v-show="!isNarrowScreen"
         type="button"
         :title="tocVisible ? '收起目录' : '展开目录'"
         :class="{ 'is-active': tocVisible }"

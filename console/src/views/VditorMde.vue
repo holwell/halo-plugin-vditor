@@ -763,7 +763,7 @@ const addTagByText = async (payload: { text: string; location: boolean }) => {
   }
 };
 
-/** 分类变更后，重新判定 scope 并重生成 raw 里的标签链接。 */
+/** 分类变更后，重新判定瞬间分类并重生成 raw 里的标签交叉链接。 */
 const refreshTagScopeLinks = async () => {
   await ensureTagStateForWrite();
   if (!postName.value) {
@@ -773,10 +773,10 @@ const refreshTagScopeLinks = async () => {
   if (!allTags.value.length) allTags.value = await loadAllTags();
   try {
     isMomentPost.value = await checkPostIsMoment(postName.value);
-    // 编辑区始终是纯文本；重新生成 raw 时会按最新分类决定是否带 scope=moment。
+    // 编辑区始终是纯文本；重新生成 raw 时会按最新分类决定是否带 category=moments。
     await debounceOnUpdate();
     vditor.value?.tip(
-      isMomentPost.value ? "已按瞬间分类刷新标签链接。" : "已按普通文章刷新标签链接。",
+      isMomentPost.value ? "已按瞬间分类刷新标签交叉链接。" : "已按普通文章刷新标签链接。",
       1800,
     );
   } catch (error) {

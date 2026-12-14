@@ -47,13 +47,16 @@ const withPlainPath = (url: string): string => {
   }
 };
 
-const withMomentScope = (url: string): string => {
+const MOMENT_CATEGORY_SLUG = "moments";
+
+/** 瞬间标签链接统一用 category=<slug> 交叉筛选，不再用 scope=moment。 */
+const withMomentCategory = (url: string): string => {
   try {
     const target = new URL(url, window.location.origin);
-    target.searchParams.set("scope", "moment");
+    target.searchParams.set("category", MOMENT_CATEGORY_SLUG);
     return target.pathname + target.search + target.hash;
   } catch {
-    return `/tags/${encodeURIComponent(url)}?scope=moment`;
+    return `/tags/${encodeURIComponent(url)}?category=${MOMENT_CATEGORY_SLUG}`;
   }
 };
 
@@ -113,7 +116,7 @@ export const fetchPostTagNames = async (name: string): Promise<string[]> => {
   return Array.isArray(tags) ? tags.map(String) : [];
 };
 
-/** 判断文章是否属于 moments 分类：只有瞬间才给标签链接加 scope=moment。 */
+/** 判断文章是否属于 moments 分类：只有瞬间才给标签链接加 category=moments 交叉筛选。 */
 export const checkPostIsMoment = async (name: string): Promise<boolean> => {
   if (!name) return false;
   try {
@@ -259,9 +262,11 @@ export const matchLocationTags = (raw: string, tags: TagInfo[]): TagInfo[] => {
 export const unlinkTagInMarkdown = (raw: string, tag: TagInfo): string => {
   const hrefs = Array.from(
     new Set([
-      withMomentScope(tag.permalink),
+      withMomentCategory(tag.permalink),
       withPlainPath(tag.permalink),
       tag.permalink,
+      `/tags/${tag.slug}?category=${MOMENT_CATEGORY_SLUG}`,
+      // 兼容清理历史正文里旧的 scope 写法
       `/tags/${tag.slug}?scope=moment`,
       `/tags/${tag.slug}?scop=moment`,
       `/tags/${tag.slug}`,
@@ -285,7 +290,7 @@ export const linkTagsInMarkdown = (
   tags: TagInfo[],
   selected: Set<string>,
   linkOnlyTags: TagInfo[] = [],
-  momentScope = true,
+  momentCategory = true,
 ): string => {
   const linkOnlyNames = new Set(linkOnlyTags.map((tag) => tag.name));
   const usable = tags
@@ -310,7 +315,7 @@ export const linkTagsInMarkdown = (
         if (index < 0) return;
         const end = index + tag.matchText.length;
         if (edits.some((edit) => index < edit.end && end > edit.start)) return;
-        const href = momentScope ? withMomentScope(tag.permalink) : withPlainPath(tag.permalink);
+        const href = momentCategory ? withMomentCategory(tag.permalink) : withPlainPath(tag.permalink);
         edits.push({ start: index, end, text: `[${tag.matchText}](${href})` });
         linked.add(tag.name);
       });

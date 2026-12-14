@@ -170,7 +170,19 @@ spec:
           name: tokens
           label: Token 列表
           help: '每个 Token 是一套配色变量，全屏时按下方「生效 Token 名称」匹配。这些变量会同时映射到 Vditor 原生变量（含 IR 模式标记色、标题下边框）与滚动条。支持的变量：--hs-vditor-bg（编辑区背景）、--hs-vditor-fg（正文文字）、--hs-vditor-toolbar-bg（工具栏背景）、--hs-vditor-border（边框/分割线/标题下边框）、--hs-vditor-link（链接/IR 标记）、--hs-vditor-code-bg（代码块背景）、--hs-vditor-selection（选中背景）、--hs-vditor-muted（次要文字/引用）、--hs-vditor-scrollbar（滚动条滑块）、--hs-vditor-panel-shadow（面板阴影）。每行写一个 CSS 变量，例如 --hs-vditor-bg: #181818;'
-          value: []
+          value:
+            - name: reading
+              css: |
+                --hs-vditor-bg: #f4edcf;
+                --hs-vditor-fg: #322d23;
+                --hs-vditor-toolbar-bg: #f4edcf;
+                --hs-vditor-border: #D8CCB0;
+                --hs-vditor-link: #3f5a36;
+                --hs-vditor-code-bg: rgba(107, 98, 82, 0.10);
+                --hs-vditor-selection: rgba(63, 90, 54, 0.22);
+                --hs-vditor-muted: #6b6252;
+                --hs-vditor-scrollbar: #D8CCB0;
+                --hs-vditor-panel-shadow: rgba(50, 45, 35, 0.15);
           children:
             - $formkit: text
               name: name
@@ -185,7 +197,7 @@ spec:
           name: activeToken
           label: 全屏模式下生效 Token 名称
           help: 填写上方 Token 列表中某一项的「Token 名称」；留空则全屏时不覆盖配色。
-          value: ""
+          value: reading
     - group: developer
       label: 开发者设置
       formSchema:

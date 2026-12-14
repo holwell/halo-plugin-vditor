@@ -1529,11 +1529,22 @@ const update = (val: string | null) => {
 }
 
 /* 非全屏时让外层留白与内层正文一样是白色，整块编辑区融为一体 */
+#plugin-vditor-mde:not(.is-fullscreen) .vditor {
+  /* 统一两个变量，避免编辑区获得焦点时从 panel 色切到 textarea 色出现色块 */
+  --hs-vditor-nonfs-bg: var(--panel-background-color, #fff);
+  --textarea-background-color: var(--hs-vditor-nonfs-bg);
+}
 #plugin-vditor-mde:not(.is-fullscreen) .vditor,
 #plugin-vditor-mde:not(.is-fullscreen) .vditor-content,
 #plugin-vditor-mde:not(.is-fullscreen) .vditor-wysiwyg,
 #plugin-vditor-mde:not(.is-fullscreen) .vditor-ir {
-  background-color: var(--panel-background-color, #fff);
+  background-color: var(--hs-vditor-nonfs-bg);
+}
+#plugin-vditor-mde:not(.is-fullscreen) .vditor-wysiwyg pre.vditor-reset,
+#plugin-vditor-mde:not(.is-fullscreen) .vditor-ir pre.vditor-reset,
+#plugin-vditor-mde:not(.is-fullscreen) .vditor-wysiwyg pre.vditor-reset:focus,
+#plugin-vditor-mde:not(.is-fullscreen) .vditor-ir pre.vditor-reset:focus {
+  background-color: var(--hs-vditor-nonfs-bg);
 }
 
 /* 宽屏与前台正文排版一致：≥1250px 使用 18px 正文字号 */
